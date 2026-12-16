@@ -1,10 +1,9 @@
 import os
-import sys
 import time
-import random
+import secrets
 import string
-from dataclasses import dataclass, field
-from typing import List, Optional, Dict
+from dataclasses import dataclass
+from typing import List, Optional, Dict, Tuple
 
 try:
     import winsound
@@ -347,13 +346,13 @@ class PasswordGenerator:
         password_list = []
         # Ensure at least one of each selected character type
         for pool in pools:
-            password_list.append(random.choice(pool))
+            password_list.append(secrets.choice(pool))
 
         # Fill the rest of the password length
         while len(password_list) < length:
-            password_list.append(random.choice(charset))
+            password_list.append(secrets.choice(charset))
 
-        random.shuffle(password_list)
+        secrets.SystemRandom().shuffle(password_list)
         return "".join(password_list)
 
     def get_strength_level(self, password: str) -> int:
@@ -373,11 +372,11 @@ class PasswordGenerator:
         if has_digits: score += 1
         if has_symbols: score += 1
 
-        # Map score to levels 1-5
+        # Map score to levels 1-5 (max possible score is 7)
         if score <= 2: return 1 # Weak
         if score <= 4: return 2 # Medium
-        if score <= 6: return 3 # Strong
-        if score <= 8: return 4 # Very Strong
+        if score <= 5: return 3 # Strong
+        if score <= 6: return 4 # Very Strong
         return 5 # Excellent
 
     def fake_hard_generate(self, lang_manager: LanguageManager):
@@ -449,23 +448,14 @@ class PasswordApp:
                 print(Fore.RED + self.lang_manager.t("invalid"))
                 time.sleep(1)
 
-    def generate_flow(self):
-        self.ui.clear()
-        print(Fore.YELLOW + self.lang_manager.t("generate"))
-        name = input(Fore.CYAN + self.lang_manager.t("name")).strip() or "Unnamed"
-
+    def prompt_generation_config(self) -> Optional[Tuple[int, bool, bool, bool, bool]]:
         level_choice = input(Fore.CYAN + self.lang_manager.t("level")).strip()
-
-        length, lower, upper, digits, symbols = 0, False, False, False, False
 
         if level_choice in ["1", "2", "3", "4", "5"]:
             cfg = self.generator.LEVELS[int(level_choice)]
-            length = cfg["length"]
-            lower = cfg["lower"]
-            upper = cfg["upper"]
-            digits = cfg["digits"]
-            symbols = cfg["symbols"]
-        elif level_choice == "6":
+            return cfg["length"], cfg["lower"], cfg["upper"], cfg["digits"], cfg["symbols"]
+
+        if level_choice == "6":
             while True:
                 try:
                     length = int(input(Fore.CYAN + self.lang_manager.t("length")))
@@ -485,10 +475,21 @@ class PasswordApp:
             upper = yn(self.lang_manager.t("use_upper"))
             digits = yn(self.lang_manager.t("use_digits"))
             symbols = yn(self.lang_manager.t("use_symbols"))
-        else:
+            return length, lower, upper, digits, symbols
+
+        return None
+
+    def generate_flow(self):
+        self.ui.clear()
+        print(Fore.YELLOW + self.lang_manager.t("generate"))
+        name = input(Fore.CYAN + self.lang_manager.t("name")).strip() or "Unnamed"
+
+        config = self.prompt_generation_config()
+        if config is None:
             print(Fore.RED + self.lang_manager.t("invalid"))
             time.sleep(1)
             return
+        length, lower, upper, digits, symbols = config
 
         self.generator.fake_hard_generate(self.lang_manager)
         password = self.generator.generate(length, lower, upper, digits, symbols)
@@ -602,41 +603,12 @@ class PasswordApp:
         
         if regen_choice == 'y':
             print(Fore.YELLOW + "\nEnter new details for regeneration:")
-            level_choice = input(Fore.CYAN + self.lang_manager.t("level")).strip()
-
-            length, lower, upper, digits, symbols = 0, False, False, False, False
-
-            if level_choice in ["1", "2", "3", "4", "5"]:
-                cfg = self.generator.LEVELS[int(level_choice)]
-                length = cfg["length"]
-                lower = cfg["lower"]
-                upper = cfg["upper"]
-                digits = cfg["digits"]
-                symbols = cfg["symbols"]
-            elif level_choice == "6":
-                while True:
-                    try:
-                        length = int(input(Fore.CYAN + self.lang_manager.t("length")))
-                        if length < 4: raise ValueError
-                        break
-                    except ValueError:
-                        print(Fore.RED + self.lang_manager.t("invalid"))
-
-                def yn(prompt):
-                    while True:
-                        ans = input(Fore.WHITE + prompt).strip().lower()
-                        if ans in ["y", "yes", "1", ""]: return True
-                        if ans in ["n", "no", "0"]: return False
-                        print(Fore.RED + self.lang_manager.t("invalid"))
-
-                lower = yn(self.lang_manager.t("use_lower"))
-                upper = yn(self.lang_manager.t("use_upper"))
-                digits = yn(self.lang_manager.t("use_digits"))
-                symbols = yn(self.lang_manager.t("use_symbols"))
-            else:
+            config = self.prompt_generation_config()
+            if config is None:
                 print(Fore.RED + self.lang_manager.t("invalid"))
-                time.sleep(1)
+                self.ui.pause(self.lang_manager.t("back"))
                 return
+            length, lower, upper, digits, symbols = config
 
             self.generator.fake_hard_generate(self.lang_manager)
             new_password = self.generator.generate(length, lower, upper, digits, symbols)

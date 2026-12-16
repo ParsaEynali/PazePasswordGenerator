@@ -1,32 +1,71 @@
-# PazePasswordGenerator
+<div align="center">
 
-## ⚙ technology 
-| Technology | Type |
-|---------|---------|
-| ![Python](https://img.shields.io/badge/python-3670A0?style=for-the-badge&logo=python&logoColor=ffdd54) | Language |
-| Python Main FrameWorks | Frameworks |
-| colorama | Framework |
+<img src="preview/preview.svg" alt="Paze Password Generator — terminal UI with ASCII banner and colored menus" width="100%" />
+
+# 🔐 Paze Password Generator
+
+**A bilingual (English / فارسی) terminal password generator with colored menus, strength scoring and a saved-password manager.**
+
+Built with Python's [`secrets`](https://docs.python.org/3/library/secrets.html) module — the right way to generate passwords.
+
+[![Tests](https://github.com/ParsaEynali/PazePasswordGenerator/actions/workflows/tests.yml/badge.svg)](https://github.com/ParsaEynali/PazePasswordGenerator/actions/workflows/tests.yml)
+[![License](https://img.shields.io/badge/License-MIT-3670A0?style=flat-square)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3670A0?style=flat-square&logo=python&logoColor=ffdd54)](https://www.python.org)
+[![GitHub stars](https://img.shields.io/github/stars/ParsaEynali/PazePasswordGenerator?style=flat-square&color=eab308)](https://github.com/ParsaEynali/PazePasswordGenerator/stargazers)
+
+</div>
 
 ---
 
-## 📃 requirements 
-- Have python installed on your system , if you don't have python, you can install in ```python.org```.
-- Have colorama Framework, if you don't have colorama, Open terminal and type ```pip install colorama```
+## ✨ Features
 
----
+- 🔢 **5 strength presets** (8 → 20 characters) or fully custom generation — length, lowercase, uppercase, digits, symbols
+- 🎲 **Cryptographically secure** — powered by the `secrets` module, with at least one character from every selected set guaranteed
+- 📊 **Strength scoring** — every password is rated Weak → Excellent and color-coded in the terminal
+- 💾 **Password manager** — save, view, search, edit and delete entries
+- 🌍 **Bilingual UI** — full English and Persian (فارسی) menus
+- 🖥 **Retro terminal vibes** — ASCII banner, colored boxes, typewriter effects and beeps
+- 🪶 **One dependency** — just `colorama`
 
-## how to use?
-only thing you need to do is opening terminal and type 
-```
-cd "FILE_LOCATION"
+## 🚀 Quick Start
+
+```bash
+git clone https://github.com/ParsaEynali/PazePasswordGenerator.git
+cd PazePasswordGenerator
+pip install -r requirements.txt
 python main.py
 ```
 
----
-# ⚠ Warning
-"Paze" is  Name of the app, For Publicing that code you must change the app name.
+That's it — no config, no build step. Works on Windows, macOS and Linux.
 
+## 🎮 How to Use
 
+1. Pick **Generate Password** and choose a level from 1 (quick, 8 chars) to 5 (paranoid, 20 chars) — or **6** for fully custom rules
+2. The password is generated, scored and color-coded (🔴 Weak → 🟢 Excellent)
+3. **Manage Saved Passwords** lets you search, edit, delete or display entries for copying
+4. **Settings** switches the whole interface between English and فارسی
 
+## 🔒 Security Notes
 
+- Randomness comes from Python's [`secrets`](https://docs.python.org/3/library/secrets.html) module (CSPRNG) — not the predictable `random` module
+- ⚠️ **Saved passwords are stored in plain text** in `pass.txt` next to the app. This is a learning / demo tool — **don't use it as your real password manager**. (`pass.txt` is git-ignored so it can never be committed by accident.)
 
+## 🤝 Contributing
+
+Issues and PRs are welcome — new languages, new features (encryption for `pass.txt`, copy-to-clipboard, password history), or UI polish. Run the tests before submitting:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## 📄 License
+
+MIT — see [LICENSE](LICENSE).
+
+👤 Created by **[@ParsaEynali](https://github.com/ParsaEynali)**
+
+<div align="center">
+
+**If Paze made your terminal a little more fun, drop a star** ⭐
+
+</div>

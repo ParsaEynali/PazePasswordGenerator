@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="'Courier New', Courier, monospace">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+
+  <g fill="#22d3ee" opacity="0.10" font-family="Arial, sans-serif" font-weight="bold">
+    <text x="40" y="120" font-size="42">Aa1!</text>
+    <text x="1080" y="580" font-size="42">7#kZ</text>
+    <text x="1120" y="110" font-size="30">x9$m</text>
+    <text x="60" y="590" font-size="30">Qw3!</text>
+  </g>
+
+  <rect x="140" y="40" width="1000" height="560" rx="14" fill="#0b1120" stroke="#334155" stroke-width="2"/>
+  <rect x="140" y="40" width="1000" height="44" rx="14" fill="#1e293b"/>
+  <rect x="140" y="70" width="1000" height="14" fill="#1e293b"/>
+  <circle cx="172" cy="62" r="8" fill="#ef4444"/>
+  <circle cx="198" cy="62" r="8" fill="#f59e0b"/>
+  <circle cx="224" cy="62" r="8" fill="#22c55e"/>
+  <text x="640" y="68" text-anchor="middle" fill="#94a3b8" font-size="15" font-family="Arial, sans-serif">terminal — python main.py</text>
+
+  <g font-size="15" xml:space="preserve">
+    <text x="180" y="130" fill="#22c55e">╔══════════════════════════════════════════════╗</text>
+    <text x="180" y="152" fill="#22c55e">║<tspan fill="#eab308">        ██████╗  █████╗ ███████╗███████╗       </tspan>║</text>
+    <text x="180" y="174" fill="#22c55e">║<tspan fill="#eab308">        ██╔══██╗██╔══██╗╚══███╔╝██╔════╝       </tspan>║</text>
+    <text x="180" y="196" fill="#22c55e">║<tspan fill="#eab308">        ██████╔╝███████║  ███╔╝ █████╗         </tspan>║</text>
+    <text x="180" y="218" fill="#22c55e">║<tspan fill="#eab308">        ██╔═══╝ ██╔══██║ ███╔╝  ██╔══╝         </tspan>║</text>
+    <text x="180" y="240" fill="#22c55e">║<tspan fill="#eab308">        ██║     ██║  ██║███████╗███████╗       </tspan>║</text>
+    <text x="180" y="262" fill="#22c55e">║<tspan fill="#eab308">        ╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝       </tspan>║</text>
+    <text x="180" y="284" fill="#22c55e">║<tspan fill="#22d3ee">          Password Generator Pro                </tspan>║</text>
+    <text x="180" y="306" fill="#22c55e">╚══════════════════════════════════════════════╝</text>
+
+    <text x="180" y="346" fill="#22c55e">╔══════════════════════╗</text>
+    <text x="180" y="368" fill="#22c55e">║<tspan fill="#eab308">      Main Menu       </tspan>║</text>
+    <text x="180" y="390" fill="#22c55e">╠══════════════════════╣</text>
+    <text x="180" y="412" fill="#22c55e">║<tspan fill="#22d3ee">1. Generate Password  </tspan>║</text>
+    <text x="180" y="434" fill="#22c55e">║<tspan fill="#22d3ee">2. Manage Saved       </tspan>║</text>
+    <text x="180" y="456" fill="#22c55e">║<tspan fill="#22d3ee">3. Settings           </tspan>║</text>
+    <text x="180" y="478" fill="#22c55e">║<tspan fill="#22d3ee">4. Exit               </tspan>║</text>
+    <text x="180" y="500" fill="#22c55e">╚══════════════════════╝</text>
+  </g>
+
+  <g font-size="15">
+    <text x="620" y="400" fill="#e2e8f0">github :</text>
+    <text x="700" y="400" fill="#22c55e" font-weight="bold">Excellent</text>
+    <text x="790" y="400" fill="#e2e8f0">[k7$mQx9#pZ2&amp;wR5!vN3]</text>
+  </g>
+
+  <g font-family="Arial, sans-serif" font-size="15" fill="#e2e8f0">
+    <rect x="340" y="545" width="220" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+    <text x="450" y="567" text-anchor="middle">🔐 secrets module</text>
+    <rect x="580" y="545" width="220" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+    <text x="690" y="567" text-anchor="middle">🌍 English + فارسی</text>
+    <rect x="820" y="545" width="200" height="34" rx="17" fill="#1e293b" stroke="#334155"/>
+    <text x="920" y="567" text-anchor="middle">⚡ Zero setup</text>
+  </g>
+</svg>
