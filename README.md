@@ -47,6 +47,8 @@ That's it — no config, no build step. Works on Windows, macOS and Linux.
 
 ## 🔒 Security Notes
 
+See [SECURITY.md](SECURITY.md) for the threat model, cryptographic design, known limitations and vulnerability-reporting guidance.
+
 - Randomness comes from Python's [`secrets`](https://docs.python.org/3/library/secrets.html) module (CSPRNG) — not the predictable `random` module
 - Saved passwords are stored in an authenticated encrypted vault using AES-256-GCM; the encryption key is derived from the master password with scrypt. The master password is never written to disk.
 - Existing plaintext vaults are read only through a strict legacy parser and are encrypted the next time a vault change is saved. Back up legacy data before upgrading.
@@ -55,11 +57,17 @@ That's it — no config, no build step. Works on Windows, macOS and Linux.
 
 ## 🤝 Contributing
 
-Issues and PRs are welcome — new languages, new features (clipboard integration, password history, stronger strength estimation), or UI polish. Run the tests before submitting:
+Issues and PRs are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a change; it covers setup, tests, security-sensitive changes and the pull-request process.
+
+Run the test suite:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## 📦 Versioning
+
+The first tagged security-preview release is **v0.2.0**. See [CHANGELOG.md](CHANGELOG.md) for release notes. The project is still evolving and has not received an independent security audit.
 
 ## 📄 License
 
