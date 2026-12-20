@@ -2,6 +2,7 @@ import os
 import time
 import secrets
 import string
+import json
 import tempfile
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Tuple
@@ -250,20 +251,38 @@ class PasswordManager:
             return
         try:
             with open(self.filename, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if " : " in line:
-                        parts = line.split(" : ", 2)
-                        name = parts[0]
-                        password = parts[1]
-                        strength_level = 0
-                        if len(parts) == 3:
-                            try:
-                                strength_level = int(parts[2])
-                            except ValueError:
-                                pass # Ignore if strength level is not an int
-                        self.entries.append(PasswordEntry(name=name, password=password, strength_level=strength_level))
-        except (OSError, UnicodeError, ValueError) as e:
+                raw = f.read()
+            if not raw.strip():
+                raise ValueError("empty vault file")
+            if raw.lstrip().startswith("{"):
+                payload = json.loads(raw)
+                if payload.get("version") != 1 or not isinstance(payload.get("entries"), list):
+                    raise ValueError("unsupported vault schema")
+                records = payload["entries"]
+                for record in records:
+                    if not isinstance(record, dict):
+                        raise ValueError("invalid vault record")
+                    name = record.get("name")
+                    password = record.get("password")
+                    strength_level = record.get("strength_level", 0)
+                    if (not isinstance(name, str) or not isinstance(password, str)
+                            or type(strength_level) is not int or strength_level not in range(6)):
+                        raise ValueError("invalid vault record fields")
+                    self.entries.append(PasswordEntry(name, password, strength_level))
+            else:
+                # Strict legacy reader: only migrate unambiguous three-field records.
+                for line in raw.splitlines():
+                    parts = line.split(" : ", 2)
+                    if len(parts) != 3 or not parts[0] or not parts[1]:
+                        raise ValueError("ambiguous legacy vault record")
+                    try:
+                        strength_level = int(parts[2])
+                    except ValueError:
+                        raise ValueError("invalid legacy strength value")
+                    if strength_level not in range(6):
+                        raise ValueError("invalid legacy strength value")
+                    self.entries.append(PasswordEntry(parts[0], parts[1], strength_level))
+        except (OSError, UnicodeError, ValueError, TypeError) as e:
             self.load_error = True
             self.entries = []
             print(f"Error loading saved passwords ({type(e).__name__}). Vault writes are disabled.")
@@ -280,8 +299,15 @@ class PasswordManager:
                 prefix=".paze-", suffix=".tmp", delete=False
             ) as f:
                 temp_path = f.name
-                for entry in self.entries:
-                    f.write(f"{entry.name} : {entry.password} : {entry.strength_level}\n")
+                payload = {
+                    "version": 1,
+                    "entries": [
+                        {"name": entry.name, "password": entry.password,
+                         "strength_level": entry.strength_level}
+                        for entry in self.entries
+                    ],
+                }
+                json.dump(payload, f, ensure_ascii=False, indent=2)
                 f.flush()
                 os.fsync(f.fileno())
 
