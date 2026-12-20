@@ -134,6 +134,53 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
             reopened = PasswordManager(path, master_password="test-master-password")
             self.assertTrue(reopened.load_error)
 
+    def test_invalid_strength_input_is_safe(self):
+        gen = PasswordGenerator()
+        self.assertEqual(gen.get_strength_level(None), 0)
+        self.assertEqual(gen.get_strength_level(12345), 0)
+        self.assertEqual(gen.get_strength_level(""), 0)
+
+    def test_search_and_lookup_reject_non_string_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = PasswordManager(os.path.join(directory, "vault.json"), master_password="test-master-password")
+            self.assertTrue(manager.add("Mail", "secret1", 1))
+            self.assertEqual(manager.search(None), [])
+            self.assertIsNone(manager.get_by_name(None))
+
+    def test_load_rejects_duplicate_and_invalid_entry_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            payload = {
+                "version": 1,
+                "entries": [
+                    {"name": "Mail", "password": "secret1", "strength_level": 1},
+                    {"name": "mail", "password": "secret2", "strength_level": 1},
+                ],
+            }
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(payload, stream)
+            manager = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(manager.load_error)
+            self.assertEqual(manager.entries, [])
+
+    def test_load_clears_previous_error_after_file_is_repaired(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write("{broken json")
+            manager = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(manager.load_error)
+
+            repaired = PasswordManager(os.path.join(directory, "repaired.json"), master_password="test-master-password")
+            self.assertTrue(repaired.add("mail", "private-secret", 4))
+            with open(os.path.join(directory, "repaired.json"), "rb") as source:
+                with open(path, "wb") as destination:
+                    destination.write(source.read())
+
+            manager.load()
+            self.assertFalse(manager.load_error)
+            self.assertEqual(manager.entries[0].password, "private-secret")
+
     def test_update_and_delete_roll_back_when_save_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "vault.json")
