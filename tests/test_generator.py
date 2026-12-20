@@ -147,6 +147,33 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
             self.assertEqual(manager.search(None), [])
             self.assertIsNone(manager.get_by_name(None))
 
+    def test_add_and_update_reject_empty_passwords(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = PasswordManager(os.path.join(directory, "vault.json"), master_password="test-master-password")
+            self.assertFalse(manager.add("empty", "", 1))
+            self.assertTrue(manager.add("mail", "non-empty-secret", 4))
+            self.assertFalse(manager.update("mail", "mail", "", 4))
+            self.assertEqual(manager.get_by_name("mail").password, "non-empty-secret")
+
+    def test_list_all_returns_detached_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = PasswordManager(os.path.join(directory, "vault.json"), master_password="test-master-password")
+            self.assertTrue(manager.add("mail", "original-secret", 4))
+            listed = manager.list_all()
+            listed[0].password = "mutated-outside-manager"
+            listed.append(PasswordEntry("extra", "extra-secret", 1))
+            self.assertEqual(manager.get_by_name("mail").password, "original-secret")
+            self.assertIsNone(manager.get_by_name("extra"))
+
+    def test_json_vault_version_must_be_an_integer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            payload = {"version": True, "entries": []}
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(payload, stream)
+            manager = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(manager.load_error)
+
     def test_load_rejects_duplicate_and_invalid_entry_names(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "vault.json")
