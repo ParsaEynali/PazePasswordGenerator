@@ -1,11 +1,13 @@
 import os
 import string
 import sys
+import tempfile
+import json
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from main import PasswordGenerator
+from main import PasswordEntry, PasswordGenerator, PasswordManager
 
 
 class PasswordGeneratorTest(unittest.TestCase):
@@ -51,6 +53,58 @@ class PasswordGeneratorTest(unittest.TestCase):
         for password, expected in cases:
             with self.subTest(password=password):
                 self.assertEqual(self.gen.get_strength_level(password), expected)
+
+
+class PasswordSecurityRegressionTest(unittest.TestCase):
+    def test_generator_rejects_out_of_range_and_invalid_types(self):
+        gen = PasswordGenerator()
+        self.assertIsNone(gen.generate(3, True, True, True, True))
+        self.assertIsNone(gen.generate(257, True, True, True, True))
+        self.assertIsNone(gen.generate("16", True, True, True, True))
+        self.assertIsNone(gen.generate(16, 1, True, True, True))
+
+    def test_entry_string_and_repr_do_not_leak_password(self):
+        secret = "SENTINEL-DO-NOT-LEAK-123!"
+        entry = PasswordEntry("test", secret, 5)
+        self.assertNotIn(secret, str(entry))
+        self.assertNotIn(secret, repr(entry))
+
+    def test_common_and_predictable_passwords_are_penalized(self):
+        gen = PasswordGenerator()
+        self.assertEqual(gen.get_strength_level("password123"), 1)
+        self.assertEqual(gen.get_strength_level("aaaaaaaaaaaa"), 1)
+        self.assertEqual(gen.get_strength_level("1234567890"), 1)
+
+    def test_json_vault_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            manager = PasswordManager(path)
+            self.assertTrue(manager.add("mail: personal", "Pässwörd!123", 4))
+            loaded = PasswordManager(path)
+            self.assertEqual(len(loaded.entries), 1)
+            self.assertEqual(loaded.entries[0].name, "mail: personal")
+            self.assertEqual(loaded.entries[0].password, "Pässwörd!123")
+
+    def test_corrupt_vault_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            original = b"{broken json"
+            with open(path, "wb") as stream:
+                stream.write(original)
+            manager = PasswordManager(path)
+            self.assertTrue(manager.load_error)
+            self.assertFalse(manager.add("new", "secret", 1))
+            with open(path, "rb") as stream:
+                self.assertEqual(stream.read(), original)
+
+    def test_entry_names_are_unique_and_validated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = PasswordManager(os.path.join(directory, "vault.json"))
+            self.assertTrue(manager.add("Mail", "secret1", 1))
+            self.assertFalse(manager.add("mail", "secret2", 1))
+            self.assertFalse(manager.add("bad\nname", "secret3", 1))
+            self.assertFalse(manager.add("x" * 65, "secret4", 1))
+
 
 
 if __name__ == "__main__":
