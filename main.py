@@ -282,20 +282,31 @@ class PasswordManager:
         if not isinstance(records, list):
             raise ValueError("invalid vault records")
         entries = []
+        seen_names = set()
         for record in records:
             if not isinstance(record, dict):
                 raise ValueError("invalid vault record")
             name = record.get("name")
             password = record.get("password")
             strength_level = record.get("strength_level", 0)
-            if (not isinstance(name, str) or not isinstance(password, str)
-                    or type(strength_level) is not int or strength_level not in range(6)):
+            if (
+                not self._valid_name(name)
+                or not isinstance(password, str)
+                or not password
+                or type(strength_level) is not int
+                or strength_level not in range(6)
+            ):
                 raise ValueError("invalid vault record fields")
-            entries.append(PasswordEntry(name, password, strength_level))
+            normalized_name = name.strip()
+            if normalized_name.casefold() in seen_names:
+                raise ValueError("duplicate vault entry name")
+            seen_names.add(normalized_name.casefold())
+            entries.append(PasswordEntry(normalized_name, password, strength_level))
         return entries
 
     def load(self):
         self.entries = []
+        self.load_error = False
         if not os.path.exists(self.filename):
             return
         try:
@@ -376,7 +387,7 @@ class PasswordManager:
                 os.chmod(temp_path, 0o600)
             os.replace(temp_path, self.filename)
             return True
-        except OSError as e:
+        except (OSError, ValueError, TypeError) as e:
             print(f"Error saving passwords ({type(e).__name__}).")
             return False
         finally:
@@ -418,8 +429,10 @@ class PasswordManager:
         return self.entries
 
     def search(self, term: str) -> List[PasswordEntry]:
-        term = term.lower()
-        return [e for e in self.entries if term in e.name.lower()]
+        if not isinstance(term, str):
+            return []
+        term = term.casefold()
+        return [entry for entry in self.entries if term in entry.name.casefold()]
 
     def delete(self, name: str) -> bool:
         if self.load_error or not isinstance(name, str):
@@ -464,8 +477,10 @@ class PasswordManager:
         return False
 
     def get_by_name(self, name: str) -> Optional[PasswordEntry]:
+        if not isinstance(name, str):
+            return None
         for entry in self.entries:
-            if entry.name.lower() == name.lower():
+            if entry.name.casefold() == name.casefold():
                 return entry
         return None
 
@@ -526,6 +541,8 @@ class PasswordGenerator:
 
     def get_strength_level(self, password: str) -> int:
         # This is a conservative local heuristic, not a crack-time guarantee.
+        if not isinstance(password, str) or not password:
+            return 0
         normalized = password.casefold()
         common_passwords = {
             "password", "password123", "123456", "123456789", "qwerty",
