@@ -2,7 +2,7 @@ import os
 import time
 import secrets
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Tuple
 
 try:
@@ -21,7 +21,7 @@ init(autoreset=True)
 @dataclass
 class PasswordEntry:
     name: str
-    password: str
+    password: str = field(repr=False)
     strength_level: int = 0 # 0: Unknown, 1: Weak, 2: Medium, 3: Strong, 4: Very Strong, 5: Excellent
 
     def __str__(self):
@@ -48,7 +48,7 @@ class PasswordEntry:
         strength_color = {
             1: Fore.RED, 2: Fore.YELLOW, 3: Fore.CYAN, 4: Fore.BLUE, 5: Fore.GREEN, 0: Fore.WHITE
         }
-        return f"{self.name} : {strength_color[self.strength_level]}{strength_map[self.strength_level]}{Style.RESET_ALL} [{self.password}]"
+        return f"{self.name} : {strength_color[self.strength_level]}{strength_map[self.strength_level]}{Style.RESET_ALL} [********]"
 
 
 # =========================
@@ -230,7 +230,7 @@ class UIManager:
     def display_password_entry(entry: PasswordEntry, lang_manager: LanguageManager):
         strength_text = lang_manager.get_strength_text(entry.strength_level)
         strength_color = lang_manager.get_strength_color(entry.strength_level)
-        print(f"{entry.name} : {strength_color}{strength_text}{Style.RESET_ALL} [{entry.password}]")
+        print(f"{entry.name} : {strength_color}{strength_text}{Style.RESET_ALL} [********]")
 
 
 # =========================
@@ -580,7 +580,7 @@ class PasswordApp:
 
         entry_to_delete = self.db.get_by_name(name)
         if entry_to_delete:
-            print(Fore.YELLOW + f"Entry: {entry_to_delete.name} : {entry_to_delete.password}")
+            print(Fore.YELLOW + f"Entry: {entry_to_delete.name} : [********]")
             confirm = input(Fore.WHITE + self.lang_manager.t("confirm")).strip().lower()
             if confirm == 'y':
                 if self.db.delete(name):
@@ -602,7 +602,7 @@ class PasswordApp:
             self.ui.pause(self.lang_manager.t("back"))
             return
 
-        print(Fore.CYAN + f"Current: {entry.name} : {entry.password}")
+        print(Fore.CYAN + f"Current: {entry.name} : [********]")
         new_name = input(Fore.CYAN + f"New name (leave blank to keep '{entry.name}'): ").strip() or entry.name
         
         # Offer to regenerate or keep existing
