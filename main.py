@@ -7,6 +7,7 @@ import base64
 import hashlib
 import getpass
 import tempfile
+import unicodedata
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Tuple
 
@@ -263,9 +264,18 @@ class PasswordManager:
         if not isinstance(master_password, str) or not master_password:
             raise ValueError("A non-empty master password is required.")
         self._master_password = master_password
-        self.entries: List[PasswordEntry] = []
+        self._entries: List[PasswordEntry] = []
         self.load_error = False
         self.load()
+
+    @staticmethod
+    def _copy_entry(entry: PasswordEntry) -> PasswordEntry:
+        return PasswordEntry(entry.name, entry.password, entry.strength_level)
+
+    @property
+    def entries(self) -> List[PasswordEntry]:
+        """Return detached entries for backwards-compatible read access."""
+        return [self._copy_entry(entry) for entry in self._entries]
 
     @staticmethod
     def _derive_key(master_password: str, salt: bytes) -> bytes:
@@ -309,7 +319,7 @@ class PasswordManager:
         return entries
 
     def load(self):
-        self.entries = []
+        self._entries = []
         self.load_error = False
         if not os.path.exists(self.filename):
             return
@@ -320,7 +330,7 @@ class PasswordManager:
                 raise ValueError("empty vault file")
             envelope = json.loads(raw) if raw.lstrip().startswith("{") else None
             if isinstance(envelope, dict) and envelope.get("format") == "paze-encrypted-vault":
-                if envelope.get("version") != 2 or envelope.get("kdf") != "scrypt-32768":
+                if type(envelope.get("version")) is not int or envelope.get("version") != 2 or envelope.get("kdf") != "scrypt-32768":
                     raise ValueError("unsupported encrypted vault version")
                 salt = base64.b64decode(envelope["salt"], validate=True)
                 nonce = base64.b64decode(envelope["nonce"], validate=True)
@@ -329,10 +339,10 @@ class PasswordManager:
                     raise ValueError("invalid vault encryption parameters")
                 key = self._derive_key(self._master_password, salt)
                 plaintext = AESGCM(key).decrypt(nonce, ciphertext, self.AAD)
-                self.entries = self._load_records(json.loads(plaintext.decode("utf-8")))
+                self._entries = self._load_records(json.loads(plaintext.decode("utf-8")))
             elif isinstance(envelope, dict):
                 # Existing version-1 JSON vault: load in memory and encrypt on next save.
-                self.entries = self._load_records(envelope)
+                self._entries = self._load_records(envelope)
             else:
                 # Strict legacy reader: only unambiguous three-field records are accepted.
                 entries = []
@@ -349,10 +359,10 @@ class PasswordManager:
                         raise ValueError("duplicate legacy vault entry name")
                     seen_names.add(normalized_name.casefold())
                     entries.append(PasswordEntry(normalized_name, parts[1], strength_level))
-                self.entries = entries
+                self._entries = entries
         except (OSError, UnicodeError, ValueError, TypeError, KeyError, InvalidTag) as e:
             self.load_error = True
-            self.entries = []
+            self._entries = []
             print(f"Vault could not be opened ({type(e).__name__}). Check the master password or vault file.")
 
     def save(self):
@@ -372,7 +382,7 @@ class PasswordManager:
                     "entries": [
                         {"name": entry.name, "password": entry.password,
                          "strength_level": entry.strength_level}
-                        for entry in self.entries
+                        for entry in self._entries
                     ],
                 }
                 plaintext = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -413,7 +423,7 @@ class PasswordManager:
             isinstance(name, str)
             and bool(name.strip())
             and len(name.strip()) <= 64
-            and not any(ord(char) < 32 or ord(char) == 127 for char in name)
+            and not any(unicodedata.category(char) == "Cc" for char in name)
         )
 
     def add(self, name: str, password: str, strength_level: int):
@@ -427,35 +437,35 @@ class PasswordManager:
         ):
             return False
         name = name.strip()
-        if any(entry.name.casefold() == name.casefold() for entry in self.entries):
+        if any(entry.name.casefold() == name.casefold() for entry in self._entries):
             return False
-        self.entries.append(PasswordEntry(name, password, strength_level))
+        self._entries.append(PasswordEntry(name, password, strength_level))
         if not self.save():
-            self.entries.pop()
+            self._entries.pop()
             return False
         return True
 
     def list_all(self) -> List[PasswordEntry]:
         # Return detached records so callers cannot mutate the live vault
         # without going through the encrypted save path.
-        return [PasswordEntry(entry.name, entry.password, entry.strength_level) for entry in self.entries]
+        return [self._copy_entry(entry) for entry in self._entries]
 
     def search(self, term: str) -> List[PasswordEntry]:
         if not isinstance(term, str):
             return []
         term = term.casefold()
-        return [entry for entry in self.entries if term in entry.name.casefold()]
+        return [self._copy_entry(entry) for entry in self._entries if term in entry.name.casefold()]
 
     def delete(self, name: str) -> bool:
         if self.load_error or not isinstance(name, str):
             return False
-        previous_entries = self.entries
+        previous_entries = self._entries
         remaining = [entry for entry in previous_entries if entry.name.casefold() != name.casefold()]
         if len(remaining) == len(previous_entries):
             return False
-        self.entries = remaining
+        self._entries = remaining
         if not self.save():
-            self.entries = previous_entries
+            self._entries = previous_entries
             return False
         return True
 
@@ -474,10 +484,10 @@ class PasswordManager:
         if any(
             entry.name.casefold() == new_name.casefold()
             and entry.name.casefold() != old_name.casefold()
-            for entry in self.entries
+            for entry in self._entries
         ):
             return False
-        for entry in self.entries:
+        for entry in self._entries:
             if entry.name.casefold() == old_name.casefold():
                 previous = (entry.name, entry.password, entry.strength_level)
                 entry.name = new_name
@@ -492,9 +502,9 @@ class PasswordManager:
     def get_by_name(self, name: str) -> Optional[PasswordEntry]:
         if not isinstance(name, str):
             return None
-        for entry in self.entries:
+        for entry in self._entries:
             if entry.name.casefold() == name.casefold():
-                return entry
+                return self._copy_entry(entry)
         return None
 
 
@@ -565,8 +575,8 @@ class PasswordGenerator:
             return 1
         if len(password) >= 4 and (
             len(set(password)) == 1
-            or password in "0123456789" or password in "abcdefghijklmnopqrstuvwxyz"
-            or password in "qwertyuiopasdfghjklzxcvbnm"
+            or normalized in "0123456789" or normalized in "abcdefghijklmnopqrstuvwxyz"
+            or normalized in "qwertyuiopasdfghjklzxcvbnm"
         ):
             return 1
         length = len(password)
