@@ -106,7 +106,7 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
             manager = PasswordManager(os.path.join(directory, "vault.json"), master_password="test-master-password")
             self.assertTrue(manager.add("Mail", "secret1", 1))
             self.assertFalse(manager.add("mail", "secret2", 1))
-            self.assertFalse(manager.add("bad\\nname", "secret3", 1))
+            self.assertFalse(manager.add("bad\nname", "secret3", 1))
             self.assertFalse(manager.add("x" * 65, "secret4", 1))
 
 
