@@ -2,6 +2,7 @@ import os
 import time
 import secrets
 import string
+import tempfile
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Tuple
 
@@ -271,14 +272,32 @@ class PasswordManager:
         if self.load_error:
             print("Vault was not loaded successfully; refusing to overwrite it.")
             return False
+        temp_path = None
+        directory = os.path.dirname(os.path.abspath(self.filename))
         try:
-            with open(self.filename, "w", encoding="utf-8") as f:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=directory,
+                prefix=".paze-", suffix=".tmp", delete=False
+            ) as f:
+                temp_path = f.name
                 for entry in self.entries:
                     f.write(f"{entry.name} : {entry.password} : {entry.strength_level}\n")
+                f.flush()
+                os.fsync(f.fileno())
+
+            if os.name == "posix":
+                os.chmod(temp_path, 0o600)
+            os.replace(temp_path, self.filename)
             return True
         except OSError as e:
             print(f"Error saving passwords ({type(e).__name__}).")
             return False
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except OSError:
+                    pass
 
 
     def add(self, name: str, password: str, strength_level: int):
