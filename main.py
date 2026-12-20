@@ -314,6 +314,9 @@ class PasswordManager:
 # Generator Engine
 # =========================
 class PasswordGenerator:
+    MIN_LENGTH = 4
+    MAX_LENGTH = 256
+
     LEVELS: Dict[int, Dict] = {
         1: {"length": 8,  "lower": True,  "upper": False, "digits": True,  "symbols": False},
         2: {"length": 10, "lower": True,  "upper": True,   "digits": True,  "symbols": False},
@@ -323,6 +326,12 @@ class PasswordGenerator:
     }
 
     def generate(self, length: int, lower: bool, upper: bool, digits: bool, symbols: bool) -> Optional[str]:
+        if type(length) is not int or not self.MIN_LENGTH <= length <= self.MAX_LENGTH:
+            return None
+        flags = (lower, upper, digits, symbols)
+        if any(type(flag) is not bool for flag in flags):
+            return None
+
         charset = ""
         pools = []
 
@@ -459,7 +468,7 @@ class PasswordApp:
             while True:
                 try:
                     length = int(input(Fore.CYAN + self.lang_manager.t("length")))
-                    if length < 4: raise ValueError
+                    if not self.generator.MIN_LENGTH <= length <= self.generator.MAX_LENGTH: raise ValueError
                     break
                 except ValueError:
                     print(Fore.RED + self.lang_manager.t("invalid"))
