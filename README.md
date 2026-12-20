@@ -48,7 +48,10 @@ That's it — no config, no build step. Works on Windows, macOS and Linux.
 ## 🔒 Security Notes
 
 - Randomness comes from Python's [`secrets`](https://docs.python.org/3/library/secrets.html) module (CSPRNG) — not the predictable `random` module
-- ⚠️ **Saved passwords are stored in plain text** in `pass.txt` next to the app. This is a learning / demo tool — **don't use it as your real password manager**. (`pass.txt` is git-ignored so it can never be committed by accident.)
+- Saved passwords are stored in an authenticated encrypted vault using AES-256-GCM; the encryption key is derived from the master password with scrypt. The master password is never written to disk.
+- Existing plaintext vaults are read only through a strict legacy parser and are encrypted the next time a vault change is saved. Back up legacy data before upgrading.
+- Use a unique, strong master password. If it is lost, the encrypted vault cannot be recovered.
+- This project has not undergone an independent security audit; do not treat it as a professionally audited password manager.
 
 ## 🤝 Contributing
 
