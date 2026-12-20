@@ -67,7 +67,7 @@ python -m unittest discover -s tests -v
 
 ## 📦 Versioning
 
-The first tagged security-preview release is **v0.2.0**. See [CHANGELOG.md](CHANGELOG.md) for release notes. The project is still evolving and has not received an independent security audit.
+The next planned security-preview version is **v0.2.0**; it has not been published as a GitHub Release yet. See [CHANGELOG.md](CHANGELOG.md) for release notes. The project is still evolving and has not received an independent security audit.
 
 ## 📄 License
 
