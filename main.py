@@ -300,8 +300,20 @@ class PasswordManager:
                     pass
 
 
+    @staticmethod
+    def _valid_name(name: str) -> bool:
+        return (
+            isinstance(name, str)
+            and bool(name.strip())
+            and len(name.strip()) <= 64
+            and not any(ord(char) < 32 or ord(char) == 127 for char in name)
+        )
+
     def add(self, name: str, password: str, strength_level: int):
-        if self.load_error:
+        if self.load_error or not self._valid_name(name):
+            return False
+        name = name.strip()
+        if any(entry.name.casefold() == name.casefold() for entry in self.entries):
             return False
         self.entries.append(PasswordEntry(name, password, strength_level))
         if not self.save():
@@ -325,8 +337,17 @@ class PasswordManager:
         return False
 
     def update(self, old_name: str, new_name: str, new_password: str, new_strength_level: int) -> bool:
+        if not self._valid_name(new_name):
+            return False
+        new_name = new_name.strip()
+        if any(
+            entry.name.casefold() == new_name.casefold()
+            and entry.name.casefold() != old_name.casefold()
+            for entry in self.entries
+        ):
+            return False
         for entry in self.entries:
-            if entry.name.lower() == old_name.lower():
+            if entry.name.casefold() == old_name.casefold():
                 entry.name = new_name
                 entry.password = new_password
                 entry.strength_level = new_strength_level
