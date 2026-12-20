@@ -2,6 +2,7 @@ import os
 import string
 import sys
 import tempfile
+import json
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -101,7 +102,7 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
             manager = PasswordManager(os.path.join(directory, "vault.json"))
             self.assertTrue(manager.add("Mail", "secret1", 1))
             self.assertFalse(manager.add("mail", "secret2", 1))
-            self.assertFalse(manager.add("bad\\nname", "secret3", 1))
+            self.assertFalse(manager.add("bad\nname", "secret3", 1))
             self.assertFalse(manager.add("x" * 65, "secret4", 1))
 
 
