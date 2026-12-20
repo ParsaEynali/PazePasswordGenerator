@@ -223,5 +223,45 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
             self.assertEqual(len(manager.entries), 1)
             self.assertEqual(manager.entries[0].password, "original-secret")
 
+
+    def test_all_public_read_accessors_return_detached_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = PasswordManager(os.path.join(directory, "vault.json"), master_password="test-master-password")
+            self.assertTrue(manager.add("mail", "original-secret", 4))
+
+            manager.get_by_name("mail").password = "changed-by-lookup"
+            manager.search("mail")[0].password = "changed-by-search"
+            manager.entries[0].password = "changed-by-property"
+            manager.list_all()[0].password = "changed-by-list"
+
+            self.assertEqual(manager.get_by_name("mail").password, "original-secret")
+
+    def test_entry_names_reject_unicode_control_characters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manager = PasswordManager(os.path.join(directory, "vault.json"), master_password="test-master-password")
+            self.assertFalse(manager.add("mail\u0085header", "secret", 1))
+            self.assertFalse(manager.add("mail\u009f", "secret", 1))
+            self.assertTrue(manager.add("valid-mail", "secret", 1))
+
+    def test_encrypted_vault_version_must_be_an_integer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            manager = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(manager.add("mail", "private-secret", 4))
+            with open(path, "r", encoding="utf-8") as stream:
+                envelope = json.load(stream)
+            envelope["version"] = 2.0
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(envelope, stream)
+            reopened = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(reopened.load_error)
+            self.assertEqual(reopened.entries, [])
+
+    def test_uppercase_and_mixed_case_sequences_are_penalized(self):
+        gen = PasswordGenerator()
+        self.assertEqual(gen.get_strength_level("ABCDEFGHIJKL"), 1)
+        self.assertEqual(gen.get_strength_level("AbCdEfGhIjKl"), 1)
+        self.assertEqual(gen.get_strength_level("QWERTYUIOP"), 1)
+
 if __name__ == "__main__":
     unittest.main()
