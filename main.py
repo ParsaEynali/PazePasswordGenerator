@@ -40,7 +40,8 @@ class PasswordEntry:
             4: "Very Strong",
             5: "Excellent"
         }
-        lang = getattr(PasswordApp, '_current_lang_manager', LanguageManager()).lang # Access current language
+        lang_manager = getattr(PasswordApp, "_current_lang_manager", None)
+        lang = lang_manager.lang if lang_manager is not None else "en"
         if lang == "fa":
             strength_map_fa = {
                 0: "ناشناخته",
