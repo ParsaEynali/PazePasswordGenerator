@@ -3,6 +3,9 @@ import time
 import secrets
 import string
 import json
+import base64
+import hashlib
+import getpass
 import tempfile
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Tuple
@@ -12,6 +15,8 @@ try:
 except ImportError:
     winsound = None
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
 from colorama import init, Fore, Style
 
 init(autoreset=True)
@@ -239,11 +244,51 @@ class UIManager:
 # Password Manager
 # =========================
 class PasswordManager:
-    def __init__(self, filename="pass.txt"):
+    AAD = b"PazePasswordGenerator:v2"
+
+    def __init__(self, filename="pass.txt", master_password: Optional[str] = None):
         self.filename = filename
+        if master_password is None:
+            if os.path.exists(filename):
+                master_password = getpass.getpass("Master password: ")
+            else:
+                first = getpass.getpass("Create a master password: ")
+                second = getpass.getpass("Confirm master password: ")
+                if not first or first != second:
+                    raise ValueError("Master passwords must be non-empty and match.")
+                master_password = first
+        if not isinstance(master_password, str) or not master_password:
+            raise ValueError("A non-empty master password is required.")
+        self._master_password = master_password
         self.entries: List[PasswordEntry] = []
         self.load_error = False
         self.load()
+
+    @staticmethod
+    def _derive_key(master_password: str, salt: bytes) -> bytes:
+        return hashlib.scrypt(
+            master_password.encode("utf-8"), salt=salt,
+            n=2 ** 15, r=8, p=1, dklen=32
+        )
+
+    def _load_records(self, payload):
+        if not isinstance(payload, dict) or payload.get("version") != 1:
+            raise ValueError("unsupported vault schema")
+        records = payload.get("entries")
+        if not isinstance(records, list):
+            raise ValueError("invalid vault records")
+        entries = []
+        for record in records:
+            if not isinstance(record, dict):
+                raise ValueError("invalid vault record")
+            name = record.get("name")
+            password = record.get("password")
+            strength_level = record.get("strength_level", 0)
+            if (not isinstance(name, str) or not isinstance(password, str)
+                    or type(strength_level) is not int or strength_level not in range(6)):
+                raise ValueError("invalid vault record fields")
+            entries.append(PasswordEntry(name, password, strength_level))
+        return entries
 
     def load(self):
         self.entries = []
@@ -254,38 +299,37 @@ class PasswordManager:
                 raw = f.read()
             if not raw.strip():
                 raise ValueError("empty vault file")
-            if raw.lstrip().startswith("{"):
-                payload = json.loads(raw)
-                if payload.get("version") != 1 or not isinstance(payload.get("entries"), list):
-                    raise ValueError("unsupported vault schema")
-                records = payload["entries"]
-                for record in records:
-                    if not isinstance(record, dict):
-                        raise ValueError("invalid vault record")
-                    name = record.get("name")
-                    password = record.get("password")
-                    strength_level = record.get("strength_level", 0)
-                    if (not isinstance(name, str) or not isinstance(password, str)
-                            or type(strength_level) is not int or strength_level not in range(6)):
-                        raise ValueError("invalid vault record fields")
-                    self.entries.append(PasswordEntry(name, password, strength_level))
+            envelope = json.loads(raw) if raw.lstrip().startswith("{") else None
+            if isinstance(envelope, dict) and envelope.get("format") == "paze-encrypted-vault":
+                if envelope.get("version") != 2 or envelope.get("kdf") != "scrypt-32768":
+                    raise ValueError("unsupported encrypted vault version")
+                salt = base64.b64decode(envelope["salt"], validate=True)
+                nonce = base64.b64decode(envelope["nonce"], validate=True)
+                ciphertext = base64.b64decode(envelope["ciphertext"], validate=True)
+                if len(salt) != 16 or len(nonce) != 12:
+                    raise ValueError("invalid vault encryption parameters")
+                key = self._derive_key(self._master_password, salt)
+                plaintext = AESGCM(key).decrypt(nonce, ciphertext, self.AAD)
+                self.entries = self._load_records(json.loads(plaintext.decode("utf-8")))
+            elif isinstance(envelope, dict):
+                # Existing version-1 JSON vault: load in memory and encrypt on next save.
+                self.entries = self._load_records(envelope)
             else:
-                # Strict legacy reader: only migrate unambiguous three-field records.
+                # Strict legacy reader: only unambiguous three-field records are accepted.
+                entries = []
                 for line in raw.splitlines():
                     parts = line.split(" : ", 2)
                     if len(parts) != 3 or not parts[0] or not parts[1]:
                         raise ValueError("ambiguous legacy vault record")
-                    try:
-                        strength_level = int(parts[2])
-                    except ValueError:
-                        raise ValueError("invalid legacy strength value")
+                    strength_level = int(parts[2])
                     if strength_level not in range(6):
                         raise ValueError("invalid legacy strength value")
-                    self.entries.append(PasswordEntry(parts[0], parts[1], strength_level))
-        except (OSError, UnicodeError, ValueError, TypeError) as e:
+                    entries.append(PasswordEntry(parts[0], parts[1], strength_level))
+                self.entries = entries
+        except (OSError, UnicodeError, ValueError, TypeError, KeyError, InvalidTag) as e:
             self.load_error = True
             self.entries = []
-            print(f"Error loading saved passwords ({type(e).__name__}). Vault writes are disabled.")
+            print(f"Vault could not be opened ({type(e).__name__}). Check the master password or vault file.")
 
     def save(self):
         if self.load_error:
@@ -307,7 +351,20 @@ class PasswordManager:
                         for entry in self.entries
                     ],
                 }
-                json.dump(payload, f, ensure_ascii=False, indent=2)
+                plaintext = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                salt = secrets.token_bytes(16)
+                nonce = secrets.token_bytes(12)
+                key = self._derive_key(self._master_password, salt)
+                ciphertext = AESGCM(key).encrypt(nonce, plaintext, self.AAD)
+                envelope = {
+                    "format": "paze-encrypted-vault",
+                    "version": 2,
+                    "kdf": "scrypt-32768",
+                    "salt": base64.b64encode(salt).decode("ascii"),
+                    "nonce": base64.b64encode(nonce).decode("ascii"),
+                    "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
+                }
+                json.dump(envelope, f, indent=2)
                 f.flush()
                 os.fsync(f.fileno())
 
