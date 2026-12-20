@@ -240,6 +240,7 @@ class PasswordManager:
     def __init__(self, filename="pass.txt"):
         self.filename = filename
         self.entries: List[PasswordEntry] = []
+        self.load_error = False
         self.load()
 
     def load(self):
@@ -261,22 +262,33 @@ class PasswordManager:
                             except ValueError:
                                 pass # Ignore if strength level is not an int
                         self.entries.append(PasswordEntry(name=name, password=password, strength_level=strength_level))
-        except Exception as e:
-            print(f"Error loading passwords: {e}")
+        except (OSError, UnicodeError, ValueError) as e:
+            self.load_error = True
             self.entries = []
+            print(f"Error loading saved passwords ({type(e).__name__}). Vault writes are disabled.")
 
     def save(self):
+        if self.load_error:
+            print("Vault was not loaded successfully; refusing to overwrite it.")
+            return False
         try:
             with open(self.filename, "w", encoding="utf-8") as f:
                 for entry in self.entries:
                     f.write(f"{entry.name} : {entry.password} : {entry.strength_level}\n")
-        except Exception as e:
-            print(f"Error saving passwords: {e}")
+            return True
+        except OSError as e:
+            print(f"Error saving passwords ({type(e).__name__}).")
+            return False
 
 
     def add(self, name: str, password: str, strength_level: int):
+        if self.load_error:
+            return False
         self.entries.append(PasswordEntry(name, password, strength_level))
-        self.save()
+        if not self.save():
+            self.entries.pop()
+            return False
+        return True
 
     def list_all(self) -> List[PasswordEntry]:
         return self.entries
