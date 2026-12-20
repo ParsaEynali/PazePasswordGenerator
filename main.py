@@ -443,6 +443,20 @@ class PasswordGenerator:
         return "".join(password_list)
 
     def get_strength_level(self, password: str) -> int:
+        # This is a conservative local heuristic, not a crack-time guarantee.
+        normalized = password.casefold()
+        common_passwords = {
+            "password", "password123", "123456", "123456789", "qwerty",
+            "letmein", "admin", "welcome", "iloveyou", "abc123",
+        }
+        if normalized in common_passwords:
+            return 1
+        if len(password) >= 4 and (
+            len(set(password)) == 1
+            or password in "0123456789" or password in "abcdefghijklmnopqrstuvwxyz"
+            or password in "qwertyuiopasdfghjklzxcvbnm"
+        ):
+            return 1
         length = len(password)
         has_lower = any(c in string.ascii_lowercase for c in password)
         has_upper = any(c in string.ascii_uppercase for c in password)
