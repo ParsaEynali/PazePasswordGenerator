@@ -276,7 +276,11 @@ class PasswordManager:
         )
 
     def _load_records(self, payload):
-        if not isinstance(payload, dict) or payload.get("version") != 1:
+        if (
+            not isinstance(payload, dict)
+            or type(payload.get("version")) is not int
+            or payload.get("version") != 1
+        ):
             raise ValueError("unsupported vault schema")
         records = payload.get("entries")
         if not isinstance(records, list):
@@ -417,6 +421,7 @@ class PasswordManager:
             self.load_error
             or not self._valid_name(name)
             or not isinstance(password, str)
+            or not password
             or type(strength_level) is not int
             or strength_level not in range(6)
         ):
@@ -431,7 +436,9 @@ class PasswordManager:
         return True
 
     def list_all(self) -> List[PasswordEntry]:
-        return self.entries
+        # Return detached records so callers cannot mutate the live vault
+        # without going through the encrypted save path.
+        return [PasswordEntry(entry.name, entry.password, entry.strength_level) for entry in self.entries]
 
     def search(self, term: str) -> List[PasswordEntry]:
         if not isinstance(term, str):
@@ -458,6 +465,7 @@ class PasswordManager:
             or not isinstance(old_name, str)
             or not self._valid_name(new_name)
             or not isinstance(new_password, str)
+            or not new_password
             or type(new_strength_level) is not int
             or new_strength_level not in range(6)
         ):
