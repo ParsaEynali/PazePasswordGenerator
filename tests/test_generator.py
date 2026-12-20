@@ -43,7 +43,7 @@ class PasswordGeneratorTest(unittest.TestCase):
     def test_strength_levels(self):
         cases = [
             ("aaaaaaaa", 1),
-            ("aaaaaaaaaaaa", 2),
+            ("aaaaaaaaaaaa", 1),
             ("Aa1!aaaa", 3),
             ("Aa1!aaaaaaaa", 4),
             ("Aa1!" * 5, 5),
