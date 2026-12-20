@@ -134,5 +134,20 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
             reopened = PasswordManager(path, master_password="test-master-password")
             self.assertTrue(reopened.load_error)
 
+    def test_update_and_delete_roll_back_when_save_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            manager = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(manager.add("mail", "original-secret", 4))
+            manager.save = lambda: False
+
+            self.assertFalse(manager.update("mail", "mail-new", "changed-secret", 3))
+            self.assertEqual(manager.entries[0].name, "mail")
+            self.assertEqual(manager.entries[0].password, "original-secret")
+
+            self.assertFalse(manager.delete("mail"))
+            self.assertEqual(len(manager.entries), 1)
+            self.assertEqual(manager.entries[0].password, "original-secret")
+
 if __name__ == "__main__":
     unittest.main()
