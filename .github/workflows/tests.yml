@@ -1,21 +1,31 @@
-name: Tests
+name: Build and tests
 
 on:
   push:
   pull_request:
 
 jobs:
-  test:
+  build-and-test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
       - name: Install dependencies
-        run: pip install -r requirements.txt
-      - name: Run tests
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Validate installed dependencies
+        run: python -m pip check
+      - name: Compile application and tests
+        run: python -m compileall -q main.py tests
+      - name: Run unit and security regression tests
         run: python -m unittest discover -s tests -v
