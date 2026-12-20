@@ -332,14 +332,19 @@ class PasswordManager:
             else:
                 # Strict legacy reader: only unambiguous three-field records are accepted.
                 entries = []
+                seen_names = set()
                 for line in raw.splitlines():
                     parts = line.split(" : ", 2)
-                    if len(parts) != 3 or not parts[0] or not parts[1]:
+                    if len(parts) != 3 or not self._valid_name(parts[0]) or not parts[1]:
                         raise ValueError("ambiguous legacy vault record")
                     strength_level = int(parts[2])
                     if strength_level not in range(6):
                         raise ValueError("invalid legacy strength value")
-                    entries.append(PasswordEntry(parts[0], parts[1], strength_level))
+                    normalized_name = parts[0].strip()
+                    if normalized_name.casefold() in seen_names:
+                        raise ValueError("duplicate legacy vault entry name")
+                    seen_names.add(normalized_name.casefold())
+                    entries.append(PasswordEntry(normalized_name, parts[1], strength_level))
                 self.entries = entries
         except (OSError, UnicodeError, ValueError, TypeError, KeyError, InvalidTag) as e:
             self.load_error = True
