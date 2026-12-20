@@ -2,7 +2,7 @@
 
 Notable changes to Paze Password Generator are recorded here.
 
-## [0.2.0] - 2026-12-20
+## [0.2.0] - Unreleased
 
 ### Added
 - AES-256-GCM authenticated encryption for saved vault data.
