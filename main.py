@@ -268,7 +268,8 @@ class PasswordManager:
     def _derive_key(master_password: str, salt: bytes) -> bytes:
         return hashlib.scrypt(
             master_password.encode("utf-8"), salt=salt,
-            n=2 ** 15, r=8, p=1, dklen=32
+            n=2 ** 15, r=8, p=1, dklen=32,
+            maxmem=64 * 1024 * 1024
         )
 
     def _load_records(self, payload):
@@ -393,7 +394,13 @@ class PasswordManager:
         )
 
     def add(self, name: str, password: str, strength_level: int):
-        if self.load_error or not self._valid_name(name):
+        if (
+            self.load_error
+            or not self._valid_name(name)
+            or not isinstance(password, str)
+            or type(strength_level) is not int
+            or strength_level not in range(6)
+        ):
             return False
         name = name.strip()
         if any(entry.name.casefold() == name.casefold() for entry in self.entries):
@@ -412,15 +419,27 @@ class PasswordManager:
         return [e for e in self.entries if term in e.name.lower()]
 
     def delete(self, name: str) -> bool:
-        before = len(self.entries)
-        self.entries = [e for e in self.entries if e.name.lower() != name.lower()]
-        if len(self.entries) != before:
-            self.save()
-            return True
-        return False
+        if self.load_error or not isinstance(name, str):
+            return False
+        previous_entries = self.entries
+        remaining = [entry for entry in previous_entries if entry.name.casefold() != name.casefold()]
+        if len(remaining) == len(previous_entries):
+            return False
+        self.entries = remaining
+        if not self.save():
+            self.entries = previous_entries
+            return False
+        return True
 
     def update(self, old_name: str, new_name: str, new_password: str, new_strength_level: int) -> bool:
-        if not self._valid_name(new_name):
+        if (
+            self.load_error
+            or not isinstance(old_name, str)
+            or not self._valid_name(new_name)
+            or not isinstance(new_password, str)
+            or type(new_strength_level) is not int
+            or new_strength_level not in range(6)
+        ):
             return False
         new_name = new_name.strip()
         if any(
@@ -431,10 +450,13 @@ class PasswordManager:
             return False
         for entry in self.entries:
             if entry.name.casefold() == old_name.casefold():
+                previous = (entry.name, entry.password, entry.strength_level)
                 entry.name = new_name
                 entry.password = new_password
                 entry.strength_level = new_strength_level
-                self.save()
+                if not self.save():
+                    entry.name, entry.password, entry.strength_level = previous
+                    return False
                 return True
         return False
 
@@ -664,10 +686,12 @@ class PasswordApp:
         print(Fore.GREEN + f"\n{self.lang_manager.t('generated')}:")
         print(f"{name} : {strength_color}{strength_text}{Style.RESET_ALL} [{password}]")
 
-        self.db.add(name, password, strength_level)
-        print(Fore.CYAN + self.lang_manager.t("saved"))
-        self.ui.beep()
-        self.ui.beep()
+        if self.db.add(name, password, strength_level):
+            print(Fore.CYAN + self.lang_manager.t("saved"))
+            self.ui.beep()
+            self.ui.beep()
+        else:
+            print(Fore.RED + "Could not save the password. Check the vault state and entry name.")
         self.ui.pause(self.lang_manager.t("back"))
 
     def manage_flow(self):
