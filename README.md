@@ -25,7 +25,7 @@ Built with Python's [`secrets`](https://docs.python.org/3/library/secrets.html) 
 - 💾 **Password manager** — save, view, search, edit and delete entries
 - 🌍 **Bilingual UI** — full English and Persian (فارسی) menus
 - 🖥 **Retro terminal vibes** — ASCII banner, colored boxes, typewriter effects and beeps
-- 🪶 **One dependency** — just `colorama`
+- 📦 **Lightweight dependencies** — `colorama` for terminal styling and `cryptography` for authenticated vault encryption
 
 ## 🚀 Quick Start
 
@@ -47,16 +47,27 @@ That's it — no config, no build step. Works on Windows, macOS and Linux.
 
 ## 🔒 Security Notes
 
+See [SECURITY.md](SECURITY.md) for the threat model, cryptographic design, known limitations and vulnerability-reporting guidance.
+
 - Randomness comes from Python's [`secrets`](https://docs.python.org/3/library/secrets.html) module (CSPRNG) — not the predictable `random` module
-- ⚠️ **Saved passwords are stored in plain text** in `pass.txt` next to the app. This is a learning / demo tool — **don't use it as your real password manager**. (`pass.txt` is git-ignored so it can never be committed by accident.)
+- Saved passwords are stored in an authenticated encrypted vault using AES-256-GCM; the encryption key is derived from the master password with scrypt. The master password is never written to disk.
+- Existing plaintext vaults are read only through a strict legacy parser and are encrypted the next time a vault change is saved. Back up legacy data before upgrading.
+- Use a unique, strong master password. If it is lost, the encrypted vault cannot be recovered.
+- This project has not undergone an independent security audit; do not treat it as a professionally audited password manager.
 
 ## 🤝 Contributing
 
-Issues and PRs are welcome — new languages, new features (encryption for `pass.txt`, copy-to-clipboard, password history), or UI polish. Run the tests before submitting:
+Issues and PRs are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a change; it covers setup, tests, security-sensitive changes and the pull-request process.
+
+Run the test suite:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## 📦 Versioning
+
+The first tagged security-preview release is **v0.2.0**. See [CHANGELOG.md](CHANGELOG.md) for release notes. The project is still evolving and has not received an independent security audit.
 
 ## 📄 License
 
