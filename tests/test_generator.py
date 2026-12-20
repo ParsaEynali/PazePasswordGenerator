@@ -2,6 +2,7 @@ import os
 import string
 import sys
 import tempfile
+import json
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -77,9 +78,13 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
     def test_json_vault_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "vault.json")
-            manager = PasswordManager(path)
+            manager = PasswordManager(path, master_password="test-master-password")
             self.assertTrue(manager.add("mail: personal", "Pässwörd!123", 4))
-            loaded = PasswordManager(path)
+            with open(path, "r", encoding="utf-8") as stream:
+                stored_text = stream.read()
+            self.assertNotIn("Pässwörd!123", stored_text)
+            self.assertIn("paze-encrypted-vault", stored_text)
+            loaded = PasswordManager(path, master_password="test-master-password")
             self.assertEqual(len(loaded.entries), 1)
             self.assertEqual(loaded.entries[0].name, "mail: personal")
             self.assertEqual(loaded.entries[0].password, "Pässwörd!123")
@@ -90,7 +95,7 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
             original = b"{broken json"
             with open(path, "wb") as stream:
                 stream.write(original)
-            manager = PasswordManager(path)
+            manager = PasswordManager(path, master_password="test-master-password")
             self.assertTrue(manager.load_error)
             self.assertFalse(manager.add("new", "secret", 1))
             with open(path, "rb") as stream:
@@ -98,13 +103,36 @@ class PasswordSecurityRegressionTest(unittest.TestCase):
 
     def test_entry_names_are_unique_and_validated(self):
         with tempfile.TemporaryDirectory() as directory:
-            manager = PasswordManager(os.path.join(directory, "vault.json"))
+            manager = PasswordManager(os.path.join(directory, "vault.json"), master_password="test-master-password")
             self.assertTrue(manager.add("Mail", "secret1", 1))
             self.assertFalse(manager.add("mail", "secret2", 1))
             self.assertFalse(manager.add("bad\\nname", "secret3", 1))
             self.assertFalse(manager.add("x" * 65, "secret4", 1))
 
 
+
+    def test_encrypted_vault_rejects_wrong_master_password(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            manager = PasswordManager(path, master_password="correct-master-password")
+            self.assertTrue(manager.add("mail", "private-secret", 4))
+            reopened = PasswordManager(path, master_password="wrong-master-password")
+            self.assertTrue(reopened.load_error)
+            self.assertEqual(reopened.entries, [])
+
+    def test_encrypted_vault_detects_ciphertext_tampering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vault.json")
+            manager = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(manager.add("mail", "private-secret", 4))
+            with open(path, "r", encoding="utf-8") as stream:
+                envelope = json.load(stream)
+            ciphertext = envelope["ciphertext"]
+            envelope["ciphertext"] = ("A" if ciphertext[0] != "A" else "B") + ciphertext[1:]
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(envelope, stream)
+            reopened = PasswordManager(path, master_password="test-master-password")
+            self.assertTrue(reopened.load_error)
 
 if __name__ == "__main__":
     unittest.main()
