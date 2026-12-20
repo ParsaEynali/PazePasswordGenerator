@@ -253,11 +253,13 @@ class PasswordManager:
             if os.path.exists(filename):
                 master_password = getpass.getpass("Master password: ")
             else:
-                first = getpass.getpass("Create a master password: ")
-                second = getpass.getpass("Confirm master password: ")
-                if not first or first != second:
-                    raise ValueError("Master passwords must be non-empty and match.")
-                master_password = first
+                while True:
+                    first = getpass.getpass("Create a master password: ")
+                    second = getpass.getpass("Confirm master password: ")
+                    if first and first == second:
+                        master_password = first
+                        break
+                    print("Master passwords must be non-empty and match. Please try again.")
         if not isinstance(master_password, str) or not master_password:
             raise ValueError("A non-empty master password is required.")
         self._master_password = master_password
