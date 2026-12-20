@@ -25,7 +25,7 @@ Built with Python's [`secrets`](https://docs.python.org/3/library/secrets.html) 
 - 💾 **Password manager** — save, view, search, edit and delete entries
 - 🌍 **Bilingual UI** — full English and Persian (فارسی) menus
 - 🖥 **Retro terminal vibes** — ASCII banner, colored boxes, typewriter effects and beeps
-- 🪶 **One dependency** — just `colorama`
+- 📦 **Lightweight dependencies** — `colorama` for terminal styling and `cryptography` for authenticated vault encryption
 
 ## 🚀 Quick Start
 
@@ -55,7 +55,7 @@ That's it — no config, no build step. Works on Windows, macOS and Linux.
 
 ## 🤝 Contributing
 
-Issues and PRs are welcome — new languages, new features (encryption for `pass.txt`, copy-to-clipboard, password history), or UI polish. Run the tests before submitting:
+Issues and PRs are welcome — new languages, new features (clipboard integration, password history, stronger strength estimation), or UI polish. Run the tests before submitting:
 
 ```bash
 python -m unittest discover -s tests -v
